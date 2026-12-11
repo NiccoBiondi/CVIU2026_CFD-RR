@@ -26,7 +26,7 @@ This repository contains:
 ## 1. Installation
 
 ```sh
-git clone <this-repo-url> CVIU2026_CFD-RR && cd CVIU2026_CFD-RR
+git clone https://github.com/NiccoBiondi/CVIU2026_CFD-RR.git && cd CVIU2026_CFD-RR
 python -m venv .venv && source .venv/bin/activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124   # or your CUDA / ROCm build
 pip install -r requirements.txt
