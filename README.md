@@ -3,6 +3,8 @@
 Official code of the paper **"Continual Facial Deepfake Detection Using Relative Representations"**,
 Computer Vision and Image Understanding, 2026.
 
+**[Project page](https://niccobiondi.github.io/projects/cfd-rr/)**
+
 New face generators keep appearing, and fine-tuning a deepfake detector on each one
 makes it forget the previous ones. CFD-RR treats each generator as one step of a
 **rehearsal-free dataset-incremental** sequence. It works as follows:
