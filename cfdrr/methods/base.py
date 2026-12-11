@@ -1,7 +1,11 @@
-"""Base class of a continual-learning method. See docs/ADDING_A_METHOD.md."""
+"""Base class of a continual-learning method, and the fine-tuning Baseline.
+
+See "Adding a method" in README.md."""
 
 import torch
 import torch.nn.functional as F
+
+from . import register_method
 
 
 class ContinualMethod:
@@ -75,3 +79,10 @@ class ContinualMethod:
     def state_dict(self):
         """What --save_model writes. Override to save extra state (e.g. anchors)."""
         return {'model': self.model.state_dict()}
+
+
+@register_method('finetune')
+class Finetune(ContinualMethod):
+    """Baseline of the paper (Sec. 5.1): naive sequential fine-tuning of the whole
+    detector. Everything is inherited: Adam on all parameters, cross-entropy, no
+    forgetting mitigation."""

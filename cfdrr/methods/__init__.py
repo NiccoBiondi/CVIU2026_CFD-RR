@@ -20,4 +20,4 @@ def build_method(name, model, args, device):
 
 
 # Import every method module so that its decorator runs.
-from . import cfd_rr, finetune, icarl  # noqa: E402,F401
+from . import base, cfd_rr, icarl  # noqa: E402,F401

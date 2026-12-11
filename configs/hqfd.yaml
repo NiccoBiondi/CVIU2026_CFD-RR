@@ -1,6 +1,6 @@
 # HQFD: High-Quality Facial Deepfake benchmark (Sec. 5.4 of the paper).
 #
-# Build the folders with tools/prepare_hqfd.py (see docs/BENCHMARKS.md).
+# Build the folders with prepare_hqfd.py (see README.md).
 # Paths below are relative to `root`; override it with --data_root or set HQFD_ROOT.
 
 name: hqfd

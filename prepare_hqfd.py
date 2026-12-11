@@ -12,7 +12,7 @@ StyleGAN3/StyleGAN-XL seed0000.png, SFHQ SFHQ_pt2_00000001.jpg) and the first
 Output:  <out>/<domain>/{train_set,val_set,test_set}/<file>
 
 Example:
-    python tools/prepare_hqfd.py --out /data/HQFD \\
+    python prepare_hqfd.py --out /data/HQFD \\
         --real /data/ffhq/images1024x1024 \\
         --sg1 /data/stylegan_psi0.5 --sg2 /data/stylegan2_psi0.5 \\
         --sg3 /data/stylegan3_psi0.5 --sgxl /data/stylegan_xl_psi0.5 \\

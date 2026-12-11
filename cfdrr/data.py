@@ -1,6 +1,6 @@
 """Benchmark definition, fixed train/val/test splits and image datasets.
 
-A benchmark is a YAML file (see configs/hqfd.yaml and docs/BENCHMARKS.md) that
+A benchmark is a YAML file (see configs/hqfd.yaml and README.md) that
 lists one set of real folders, one folder per fake domain, the split rule and
 the continual orders. Labels are Real = 0, Fake = 1 everywhere.
 """

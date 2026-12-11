@@ -57,7 +57,7 @@ network, `--trunc=0.5` and `--seeds=0-69999`.
 Then build the benchmark:
 
 ```sh
-python tools/prepare_hqfd.py --out /path/to/HQFD \
+python prepare_hqfd.py --out /path/to/HQFD \
     --real  /path/to/ffhq/images1024x1024 \
     --sg1   /path/to/stylegan_images   --sg2  /path/to/stylegan2_images \
     --sg3   /path/to/stylegan3_images  --sgxl /path/to/stylegan_xl_images \
@@ -79,7 +79,7 @@ were not obtained on these).
 
 Point the code to the dataset with `--data_root /path/to/HQFD`, or `export HQFD_ROOT=/path/to/HQFD`.
 Please respect the licenses of the original datasets: FFHQ is CC BY-NC-SA 4.0 and not for
-facial-recognition development. To use another dataset or order, see [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+facial-recognition development. To use another dataset or order, see [Extending the code](#7-extending-the-code).
 
 ## 3. Initial detectors
 
@@ -106,10 +106,12 @@ python train.py --method finetune --order gan_first
 python train.py --method icarl    --order diffusion_first
 ```
 
-All methods on all four orders, then the summary table:
+All methods on all four orders, then the tables of the paper (mean ± std over seeds):
 
 ```sh
-bash scripts/run_hqfd.sh                       # METHODS=..., ORDERS=..., SEEDS="0 1 2" to restrict or repeat
+for order in chronological gan_first diffusion_first random; do
+  for method in cfd_rr finetune icarl; do python train.py --method $method --order $order; done
+done
 python summarize.py
 ```
 
@@ -163,21 +165,99 @@ They are computed on ROC-AUC and on balanced accuracy at threshold 0.5 (*ACC* in
 ## 6. Code structure
 
 ```
+train.py                 run one continual sequence
+pretrain.py              train an initial detector
+prepare_hqfd.py          build HQFD from the original datasets
+summarize.py             tables from results/
 configs/hqfd.yaml        benchmark: folders, split, orders, initial detectors
 cfdrr/data.py            benchmark loading, train/val/test split, dataset
 cfdrr/models.py          ResNet-50 detector
-cfdrr/methods/           one file per method + registry (base.py = interface)
-cfdrr/trainer.py         continual loop and evaluation (shared by all methods)
+cfdrr/trainer.py         continual loop and evaluation, shared by all methods
 cfdrr/metrics.py         per-task metrics and C / BWT / FWT
-train.py                 run one sequence
-pretrain.py              train an initial detector
-summarize.py             tables from results/
-tools/prepare_hqfd.py    build HQFD from the original datasets
+cfdrr/methods/           base.py (interface + finetune), cfd_rr.py, icarl.py
 ```
 
-To add a method, see [docs/ADDING_A_METHOD.md](docs/ADDING_A_METHOD.md). Most methods fit in about 30 lines.
+Every step trains on **all** real training images plus the training fakes of the current
+domain only (Eq. 1 of the paper). Test domain *j* is the real test set plus the test fakes
+of domain *j*. Images are resized to 224×224 and normalised with ImageNet statistics, with
+no augmentation. Labels are Real = 0, Fake = 1.
 
-## 7. Notes
+## 7. Extending the code
+
+### Another order or dataset
+
+A benchmark is one YAML file; no code changes are needed. In `configs/hqfd.yaml`:
+
+```yaml
+name: hqfd                 # results/<name>/<order>/...
+root: ${HQFD_ROOT}         # --data_root overrides it
+real: real                 # one folder or a list of folders, relative to root
+domains: {sg1: sg1, sg2: sg2}  # ... one fake folder per domain (searched recursively)
+split: {train: train_set, val: val_set, test: test_set}
+orders:
+  chronological:
+    tasks: [sg1, sg2, sdv14, sg3, sgxl, sdv21]
+    checkpoint: checkpoints/hqfd_sg1_resnet50.pth   # detector trained on the FIRST task
+```
+
+* **New order:** add an entry under `orders:`, train its first-task detector with
+  `python pretrain.py --domain <first task>`, then run `python train.py --order <name>`.
+  For a one-off test: `python train.py --tasks sdv21 sg3 sg1 --checkpoint detector.pth`.
+* **New dataset:** one folder of real images and one folder per fake source, each with
+  `train_set/`, `val_set/` and `test_set/` inside. Copy the YAML, edit `name`, `root`, `real`,
+  `domains` and `orders`, and pass `--config configs/<name>.yaml` to `pretrain.py` and
+  `train.py`. Without split subfolders, use `split: {test_ratio: 0.2, seed: 0}` for a
+  random but fixed split.
+
+### Adding a method
+
+A method is one file in `cfdrr/methods/` that subclasses `ContinualMethod` and overrides
+only what it changes. The trainer calls it as follows:
+
+```
+method.optimizer = method.make_optimizer(lr)      # once; the state is kept across tasks
+for t, task in enumerate(order):
+    method.before_task(t, train_set)
+    for each epoch:  method.train_mode();  loss = method.training_loss(x, y, t) for every batch
+    method.after_task(t, train_set)
+    evaluate with method.predict_logits(x)        # [B, 2]; softmax(...)[:, 1] = fake score
+```
+
+Other hooks: `add_args(parser)` for command-line options, `trainable_parameters()` to choose
+what the optimizer updates, `state_dict()` for `--save_model`. Example, fine-tuning with an
+L2 penalty towards the previous weights:
+
+```python
+# cfdrr/methods/l2.py
+import torch.nn.functional as F
+from . import register_method
+from .base import ContinualMethod
+
+
+@register_method('l2')
+class L2(ContinualMethod):
+
+    @staticmethod
+    def add_args(parser):
+        parser.add_argument('--l2_lambda', type=float, default=1.0)
+
+    def before_task(self, task_id, train_set):
+        self.old = [p.detach().clone() for p in self.model.parameters()]
+
+    def training_loss(self, x, y, task_id):
+        loss = F.cross_entropy(self.model(x), y)
+        if task_id > 0:
+            loss += self.args.l2_lambda * sum(((p - o) ** 2).sum()
+                                              for p, o in zip(self.model.parameters(), self.old))
+        return loss
+```
+
+Add `l2` to the import line at the bottom of `cfdrr/methods/__init__.py`, then
+`python train.py --method l2 --l2_lambda 1.0`. `cfd_rr.py` shows how to freeze a backbone
+and train a new head; `icarl.py` shows distillation and a custom decision rule. Keep the
+protocol rehearsal-free: never store fake images of previous tasks.
+
+## 8. Notes
 
 * **Frozen means frozen.** For CFD-RR the backbone is kept in `eval()` mode, so its
   BatchNorm statistics and r(x) never change during the sequence.
