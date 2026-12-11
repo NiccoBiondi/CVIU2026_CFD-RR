@@ -1,0 +1,53 @@
+# HQFD: High-Quality Facial Deepfake benchmark (Sec. 5.4 of the paper).
+#
+# Build the folders with tools/prepare_hqfd.py (see docs/BENCHMARKS.md).
+# Paths below are relative to `root`; override it with --data_root or set HQFD_ROOT.
+
+name: hqfd
+root: ${HQFD_ROOT}
+
+# Real images: FFHQ (70,000 faces).
+real: real
+
+# Fake domains, one continual-learning task each.
+domains:
+  sg1:   sg1      # StyleGAN
+  sg2:   sg2      # StyleGAN2
+  sg3:   sg3      # StyleGAN3
+  sgxl:  sgxl     # StyleGAN-XL
+  sdv14: sdv14    # Stable Diffusion v1.4 (SFHQ part 2)
+  sdv21: sdv21    # Stable Diffusion v2.1 (SFHQ part 4)
+
+# Names used in logs and tables (as in the paper).
+display_names:
+  sg1: SG
+  sg2: SG2
+  sg3: SG3
+  sgxl: SG-XL
+  sdv14: SDv1.4
+  sdv21: SDv2.1
+
+# Every folder above contains these three subfolders: 50,000 / 10,000 / 10,000 images.
+# train: continual training and initial detectors; val: best-epoch selection in
+# pretrain.py only; test: every evaluation.
+split:
+  train: train_set
+  val: val_set
+  test: test_set
+
+# The four continual orders of the paper. `checkpoint` is the initial detector,
+# trained with pretrain.py on the real set + the FIRST domain of the order.
+# Relative paths are resolved from the repository root.
+orders:
+  chronological:
+    tasks: [sg1, sg2, sdv14, sg3, sgxl, sdv21]
+    checkpoint: checkpoints/hqfd_sg1_resnet50.pth
+  gan_first:
+    tasks: [sg1, sg2, sg3, sgxl, sdv14, sdv21]
+    checkpoint: checkpoints/hqfd_sg1_resnet50.pth
+  diffusion_first:
+    tasks: [sdv14, sdv21, sg1, sg2, sg3, sgxl]
+    checkpoint: checkpoints/hqfd_sdv14_resnet50.pth
+  random:
+    tasks: [sg2, sdv14, sgxl, sg3, sdv21, sg1]
+    checkpoint: checkpoints/hqfd_sg2_resnet50.pth
